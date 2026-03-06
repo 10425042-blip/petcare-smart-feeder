@@ -1,0 +1,1426 @@
+<!DOCTYPE html>
+<html lang="vi">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>PetCare Smart Feeder</title>
+
+    <!-- CSS Bootstrap from CDN. Thay giao bao xai cai nay cho nhanh -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+
+    <style>
+        /* style chung cho giong app */
+        body {
+            background-color: #f4f6f9;
+            /* default bootstrap font, no fancy goole fonts here */
+        }
+
+        /* Gradient from cssgradient.io I found randomly */
+        .header-gradient {
+            background: linear-gradient(90deg, rgba(2, 0, 36, 1) 0%, rgba(52, 152, 219, 1) 0%, rgba(46, 204, 113, 1) 100%);
+            color: white;
+            padding-top: 25px;
+            padding-bottom: 25px;
+            /* inconsistent padding */
+            margin-bottom: 10px;
+        }
+
+        /* random card styles */
+        .student-card {
+            margin-bottom: 22px;
+            /* too much space somewhere */
+        }
+
+        .pet-card {
+            border-radius: 20px !important;
+            /* One card has slightly different border-radius */
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+            margin-bottom: 15px;
+        }
+
+        /* Colors I picked from color picker website */
+        .bg-main-blue {
+            background-color: #3498db;
+            color: white;
+        }
+
+        .text-custom-green {
+            color: #2ecc71;
+        }
+
+        .text-custom-red {
+            color: #e74c3c;
+        }
+
+        /* Simple CSS bar chart logic I made */
+        .chart-box {
+            border-left: 2px solid #333;
+            border-bottom: 2px solid #333;
+            height: 200px;
+            display: flex;
+            align-items: flex-end;
+            padding-left: 5px;
+            margin-bottom: 25px;
+        }
+
+        .my-bar {
+            width: 40px;
+            background-color: #3498db;
+            display: inline-block;
+            vertical-align: bottom;
+            margin-right: 8px;
+        }
+
+        #loading-screen {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.5);
+            z-index: 1050;
+            color: white;
+            font-size: 30px;
+            text-align: center;
+            padding-top: 250px;
+        }
+
+        /* Toast style manually created */
+        #my-toast-container {
+            position: fixed;
+            bottom: 20px;
+            right: 20px;
+            z-index: 9999;
+        }
+
+        .toast-msg {
+            margin-bottom: 10px;
+            padding: 15px;
+            border-radius: 5px;
+            min-width: 250px;
+            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.2);
+        }
+
+        .toast-success {
+            background-color: #2ecc71;
+            color: white;
+        }
+
+        .toast-error {
+            background-color: #e74c3c;
+            color: white;
+        }
+
+        .toast-warning {
+            background-color: #f1c40f;
+            color: black;
+        }
+
+        /* Emoji Picker border */
+        .emoji-item {
+            font-size: 28px;
+            cursor: pointer;
+            padding: 5px;
+            display: inline-block;
+            border: 2px solid transparent;
+            border-radius: 5px;
+        }
+
+        .emoji-item:hover {
+            background: #ddd;
+        }
+
+        .emoji-item.selected {
+            border: 2px solid #3498db;
+            background: #eee;
+        }
+
+        #camera-preview {
+            width: 100%;
+            background: #000;
+            display: none;
+            margin-bottom: 10px;
+        }
+    </style>
+</head>
+
+<body>
+
+    <!-- Loading State just text -->
+    <div id="loading-screen">
+        Dang xu ly... <!-- ... -->
+    </div>
+
+    <!-- Fake Toast Container -->
+    <div id="my-toast-container"></div>
+
+    <!-- Navbar -->
+    <nav class="navbar navbar-expand-lg navbar-dark bg-dark">
+        <div class="container-fluid">
+            <!-- 🐾 PetCare nothing fancy -->
+            <span class="navbar-brand">🐾 PetCare</span>
+
+            <div class="d-flex align-items-center text-white">
+                <label>
+                    <input type="checkbox" id="demoModeTgl" onchange="toggleDemoMode()"> Che do Demo
+                </label>
+            </div>
+        </div>
+    </nav>
+
+    <!-- My Header Gradient (found online) -->
+    <div class="header-gradient text-center">
+        <h2 id="greetingText">Chao buoi...</h2>
+        <p>Quan ly thu cung thong minh cung he thong IoT</p>
+    </div>
+
+    <div class="container" style="padding-bottom: 50px;">
+        <!-- Bootstrap nav-tabs -->
+        <ul class="nav nav-tabs" id="myTab" role="tablist">
+            <li class="nav-item" role="presentation">
+                <button class="nav-link active" id="home-tab" data-bs-toggle="tab" data-bs-target="#home" type="button"
+                    role="tab">Trang Chu</button>
+            </li>
+            <li class="nav-item" role="presentation">
+                <button class="nav-link" id="ai-tab" data-bs-toggle="tab" data-bs-target="#ai" type="button"
+                    role="tab">Nhan Dien Thu Cung</button>
+            </li>
+            <li class="nav-item" role="presentation">
+                <button class="nav-link" id="feed-tab" data-bs-toggle="tab" data-bs-target="#feed" type="button"
+                    role="tab">Cho An</button>
+            </li>
+            <li class="nav-item" role="presentation">
+                <button class="nav-link" id="history-tab" data-bs-toggle="tab" data-bs-target="#history" type="button"
+                    role="tab">Lich Su</button>
+            </li>
+            <li class="nav-item" role="presentation">
+                <button class="nav-link" id="profile-tab" data-bs-toggle="tab" data-bs-target="#profile" type="button"
+                    role="tab">Ho So Thu Cung</button>
+            </li>
+        </ul>
+
+        <div class="tab-content" id="myTabContent"
+            style="background: white; padding: 20px; border: 1px solid #dee2e6; border-top: none;">
+
+            <!-- TAB 1: TRANG CHU -->
+            <div class="tab-pane fade show active" id="home" role="tabpanel">
+
+                <div class="row">
+                    <div class="col-md-4">
+                        <!-- Active pet info card (basic bootstrap) -->
+                        <div class="card student-card">
+                            <div class="card-header bg-main-blue">
+                                Thu cung dang chon
+                            </div>
+                            <div class="card-body text-center" id="activePetView">
+                                <h3>Chua co data</h3>
+                                <p>Vui long them o tab Ho So</p>
+                            </div>
+                        </div>
+
+                        <div class="card student-card">
+                            <div class="card-body text-center">
+                                <h5>Cho an tu do</h5>
+                                <h3 class="text-warning" id="countdownTimer">--:--:--</h3>
+                                <button class="btn btn-warning btn-lg w-100 mt-2" onclick="quickFeed()">CHO AN NGAY!
+                                    🍖</button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="col-md-8">
+                        <div class="card student-card">
+                            <div class="card-body">
+                                <h5>Muc thuc an trong binh</h5>
+                                <div class="progress mt-2" style="height: 25px;">
+                                    <div id="tankProgress"
+                                        class="progress-bar progress-bar-striped progress-bar-animated"
+                                        role="progressbar" style="width: 50%;">50%</div>
+                                </div>
+                                <div id="tankAlert" class="alert alert-warning mt-2" style="display:none;">Canh bao:
+                                    Thuc an sap het!</div>
+                            </div>
+                        </div>
+
+                        <!-- Two simple cards side by side -->
+                        <div class="row">
+                            <div class="col-sm-6">
+                                <div class="card student-card">
+                                    <div class="card-body text-center">
+                                        <h6 class="text-muted">Hom nay da an</h6>
+                                        <h2 id="todayCount">0 <small style="font-size:14px">lan</small></h2>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="col-sm-6">
+                                <div class="card student-card">
+                                    <div class="card-body text-center">
+                                        <h6 class="text-muted">Tong luong Gam</h6>
+                                        <h2 id="todayGrams" class="text-custom-green">0 <small
+                                                style="font-size:14px">g</small></h2>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="card student-card">
+                            <div class="card-header">Hoat dong gan day</div>
+                            <div class="card-body">
+                                <ul id="recentActivityList" class="list-unstyled">
+                                    <li>Chua co hoat dong nao</li>
+                                </ul>
+                                <!-- <p>TODO: fix this later</p> -->
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- TAB 2: NHAN DIEN THU CUNG -->
+            <div class="tab-pane fade" id="ai" role="tabpanel">
+                <div class="row">
+                    <div class="col-md-6">
+                        <div class="card student-card">
+                            <div class="card-header bg-secondary text-white">AI Camera 📸</div>
+                            <div class="card-body text-center">
+
+                                <p>Chon 1 trong 3 cach de dua hinh vao:</p>
+
+                                <!-- Method 1 -->
+                                <button class="btn btn-primary w-100 mb-2" data-bs-toggle="modal"
+                                    data-bs-target="#cameraModal" onclick="startCamera()">Mo Camera</button>
+
+                                <!-- Method 2 -->
+                                <button class="btn btn-secondary w-100 mb-2"
+                                    onclick="document.getElementById('fileInput').click()">Chon Tu Thu Vien</button>
+                                <input type="file" id="fileInput" accept="image/*" style="display:none"
+                                    onchange="handleFile(event)">
+
+                                <!-- Method 3 -->
+                                <div class="input-group mb-3">
+                                    <input type="text" id="urlInput" class="form-control"
+                                        placeholder="Dien link hinh anh vao day...">
+                                    <button class="btn btn-outline-secondary" type="button"
+                                        onclick="handleUrl()">Tai</button>
+                                </div>
+
+                                <hr>
+
+                                <!-- API Key -->
+                                <input type="password" id="anthropicKey" class="form-control mt-2"
+                                    placeholder="Anthropic API Key (sk-ant-...)">
+                                <small class="text-muted">(key luu tren may ban, khong gui di dau)</small>
+
+                            </div>
+                        </div>
+
+                        <!-- Image Preview Card -->
+                        <div class="card student-card" id="previewCard" style="display:none;">
+                            <div class="card-body text-center">
+                                <img id="imagePreview" src="" alt="preview"
+                                    style="max-height: 250px; max-width: 100%; border-radius: 10px;">
+                                <br>
+                                <!-- mixing btn-success and primary arbitrarily -->
+                                <button class="btn btn-success mt-3 w-100" id="analyzeBtn" onclick="analyzeImage()">Phan
+                                    Tich Ngay!</button>
+                                <div id="aiLoadingText"
+                                    style="display:none; color:#e74c3c; font-weight:bold; margin-top:10px;">Dang phan
+                                    tich... vui long cho</div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="col-md-6">
+                        <div class="card student-card" id="resultCard" style="display:none;">
+                            <div class="card-header bg-success text-white">Ket Qua AI 🤖</div>
+                            <div class="card-body">
+                                <h4 id="resBreed" class="text-primary">Ten Giong</h4>
+
+                                <div id="resTraits" class="mb-2">
+                                    <span class="badge bg-secondary">Vui ve</span>
+                                </div>
+
+                                <table class="table table-striped table-bordered mt-3">
+                                    <tbody>
+                                        <tr>
+                                            <th>Nguon goc</th>
+                                            <td id="resOrigin"></td>
+                                        </tr>
+                                        <tr>
+                                            <th>Can nang</th>
+                                            <td id="resWeight"></td>
+                                        </tr>
+                                        <tr>
+                                            <th>Chieu cao</th>
+                                            <td id="resHeight"></td>
+                                        </tr>
+                                        <tr>
+                                            <th>Tuoi tho</th>
+                                            <td id="resLifespan"></td>
+                                        </tr>
+                                        <tr>
+                                            <th>Thuc an/ngay</th>
+                                            <td id="resFood"></td>
+                                        </tr>
+                                    </tbody>
+                                </table>
+
+                                <b>Van de suc khoe:</b>
+                                <ul id="resHealth"></ul>
+
+                                <p><b>Grooming:</b> <span id="resGrooming">🐾🐾🐾</span></p>
+
+                                <div class="alert alert-info mt-2" id="resFunFact">Fun fact here</div>
+
+                                <button class="btn btn-outline-success w-100 mt-2" onclick="saveBreedToProfile()">Luu
+                                    vao ho so</button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- TAB 3: CHO AN -->
+            <div class="tab-pane fade" id="feed" role="tabpanel">
+                <div class="row">
+                    <div class="col-md-7">
+
+                        <div class="card student-card border-warning">
+                            <div class="card-header bg-warning text-dark"><b>Cho An Ngay</b></div>
+                            <div class="card-body text-center">
+                                <div class="btn-group w-100 mb-3" role="group" id="manualFeedGroup">
+                                    <input type="radio" class="btn-check" name="btnfeed" id="feed50" value="50"
+                                        autocomplete="off" checked onchange="toggleCustomFood()">
+                                    <label class="btn btn-outline-warning text-dark" for="feed50">Nho 50g</label>
+
+                                    <input type="radio" class="btn-check" name="btnfeed" id="feed100" value="100"
+                                        autocomplete="off" onchange="toggleCustomFood()">
+                                    <label class="btn btn-outline-warning text-dark" for="feed100">Vua 100g</label>
+
+                                    <input type="radio" class="btn-check" name="btnfeed" id="feed150" value="150"
+                                        autocomplete="off" onchange="toggleCustomFood()">
+                                    <label class="btn btn-outline-warning text-dark" for="feed150">Lon 150g</label>
+
+                                    <input type="radio" class="btn-check" name="btnfeed" id="feedCustom" value="custom"
+                                        autocomplete="off" onchange="toggleCustomFood()">
+                                    <label class="btn btn-outline-warning text-dark" for="feedCustom">Tuy chinh</label>
+                                </div>
+
+                                <input type="number" id="customFoodInput" class="form-control mb-3"
+                                    placeholder="Nhap so gram..." style="display:none;" value="80">
+
+                                <button class="btn btn-warning btn-lg w-100" style="font-weight:bold"
+                                    onclick="executeFeed()">CHO AN NGAY! 🍖</button>
+                                <p id="feedStatusText" class="mt-2 text-muted">San sang!</p>
+                            </div>
+                        </div>
+
+                        <div class="card student-card border-success">
+                            <div class="card-header bg-success text-white">Dat Lich Tu Dong</div>
+                            <div class="card-body">
+                                <div class="row g-2 mb-3">
+                                    <div class="col-md-5">
+                                        <input type="time" class="form-control" id="schedTime">
+                                    </div>
+                                    <div class="col-md-4">
+                                        <select class="form-select" id="schedAmount">
+                                            <option value="50">50g (Nho)</option>
+                                            <option value="100">100g (Vua)</option>
+                                            <option value="150">150g (Lon)</option>
+                                        </select>
+                                    </div>
+                                    <div class="col-md-3">
+                                        <button class="btn btn-success w-100" onclick="addSchedule()">Them Lich</button>
+                                    </div>
+                                </div>
+
+                                <div class="mb-3">
+                                    <label class="form-check-label d-inline-block me-2"><input type="checkbox" value="1"
+                                            class="chk-day"> T2</label>
+                                    <label class="form-check-label d-inline-block me-2"><input type="checkbox" value="2"
+                                            class="chk-day"> T3</label>
+                                    <label class="form-check-label d-inline-block me-2"><input type="checkbox" value="3"
+                                            class="chk-day"> T4</label>
+                                    <label class="form-check-label d-inline-block me-2"><input type="checkbox" value="4"
+                                            class="chk-day"> T5</label>
+                                    <label class="form-check-label d-inline-block me-2"><input type="checkbox" value="5"
+                                            class="chk-day"> T6</label>
+                                    <label class="form-check-label d-inline-block me-2"><input type="checkbox" value="6"
+                                            class="chk-day"> T7</label>
+                                    <label class="form-check-label d-inline-block me-2"><input type="checkbox" value="0"
+                                            class="chk-day"> CN</label>
+                                </div>
+
+                                <ul class="list-group" id="schedList">
+                                    <!-- JS nhung the li vao day -->
+                                </ul>
+                            </div>
+                        </div>
+
+                    </div>
+
+                    <div class="col-md-5">
+
+                        <!-- Collapse blynk -->
+                        <div class="card student-card">
+                            <div class="card-header" data-bs-toggle="collapse" href="#blynkSettings"
+                                style="cursor:pointer; background:#eee;">
+                                Cai Dat Blynk 🔽
+                            </div>
+                            <div id="blynkSettings" class="collapse card-body border-top">
+                                <div class="mb-2">
+                                    <label>Auth Token</label>
+                                    <input type="text" id="blynkAuth" class="form-control" placeholder="1234abcd...">
+                                </div>
+                                <div class="row mb-2">
+                                    <div class="col-6">
+                                        <label>Chan dong co</label>
+                                        <input type="text" id="blynkFeedPin" class="form-control" value="V0">
+                                    </div>
+                                    <div class="col-6">
+                                        <label>Chan Cam Bien</label>
+                                        <input type="text" id="blynkSensorPin" class="form-control" value="V1">
+                                    </div>
+                                </div>
+                                <button class="btn btn-primary btn-sm w-100" onclick="testBlynk()">Test Ket Noi</button>
+                                <div id="blynkConnStatus" class="text-center mt-2 fw-bold text-muted">Trang thai: Chua
+                                    Thu</div>
+                            </div>
+                        </div>
+
+                        <!-- Quan ly Thuc an card -->
+                        <div class="card student-card">
+                            <div class="card-header bg-dark text-white">Quan Ly Thuc An</div>
+                            <div class="card-body">
+                                <div class="progress mb-2" style="height:20px;">
+                                    <div id="tankManagerProg" class="progress-bar" style="width:100%">2000g</div>
+                                </div>
+
+                                <div id="tankManagerAlert" class="alert alert-warning py-1 px-2"
+                                    style="display:none; font-size:14px;">
+                                    Nen kiem tra thuc an!
+                                </div>
+
+                                <div class="input-group mb-2 mt-3">
+                                    <input type="number" id="refillAmount" class="form-control"
+                                        placeholder="Gram nap thu cong">
+                                    <button class="btn btn-success" onclick="refillTank()">Nap Them</button>
+                                </div>
+                                <small class="text-muted">Cai dat suc chua (g):</small>
+                                <input type="number" id="tankSetCap" class="form-control form-control-sm" value="2000"
+                                    onchange="updateCapacity(this.value)">
+
+                            </div>
+                        </div>
+
+                    </div>
+                </div>
+            </div>
+
+            <!-- TAB 4: LICH SU -->
+            <div class="tab-pane fade" id="history" role="tabpanel">
+
+                <div class="btn-group mb-3" role="group">
+                    <button type="button" class="btn btn-outline-primary active">Hom nay</button>
+                    <button type="button" class="btn btn-outline-primary">Tuan</button>
+                    <button type="button" class="btn btn-outline-primary">Thang</button>
+                    <button type="button" class="btn btn-outline-primary">Tat ca</button>
+                </div>
+
+                <div class="row text-center mb-3">
+                    <div class="col-md-4">
+                        <div class="card bg-light p-2 border-primary">
+                            <h4 class="text-primary" id="statFeedsWeek">0</h4>
+                            <small>Lan an tuan nay</small>
+                        </div>
+                    </div>
+                    <div class="col-md-4">
+                        <div class="card bg-light p-2 border-success">
+                            <h4 class="text-success" id="statAvgGram">0g</h4>
+                            <small>Trung binh/ngay</small>
+                        </div>
+                    </div>
+                    <div class="col-md-4">
+                        <div class="card bg-light p-2 border-info">
+                            <h4 class="text-info" id="statLastRefill">Chua ro</h4>
+                            <small>Lan nap cuoi</small>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Student CSS chart -->
+                <div style="background:#f8f9fa; padding:10px; border-radius:5px;">
+                    <h6 class="text-center">Luog thuc an 7 ngay qua</h6>
+                    <div id="cssChart" class="chart-box" style="justify-content:center;">
+                        <!-- div rendered from JS -->
+                    </div>
+                    <div class="text-center text-muted" style="font-size:12px;">// TODO: maybe use Chart.js later</div>
+                </div>
+
+                <table class="table table-striped table-hover mt-3">
+                    <thead class="table-dark">
+                        <tr>
+                            <th>STT</th>
+                            <th>Thoi gian</th>
+                            <th>Gram</th>
+                            <th>Loai</th>
+                            <th>Trang thai</th>
+                        </tr>
+                    </thead>
+                    <tbody id="historyTableBody">
+                        <!-- generate from JS -->
+                    </tbody>
+                </table>
+
+                <div class="text-end">
+                    <button class="btn btn-secondary btn-sm" onclick="exportCsv()">Xuat CSV</button>
+                    <button class="btn btn-danger btn-sm" onclick="clearHistory()">Xoa Lich Su</button>
+                </div>
+            </div>
+
+            <!-- TAB 5: HO SO THU CUNG -->
+            <div class="tab-pane fade" id="profile" role="tabpanel">
+
+                <div class="row">
+                    <div class="col-md-5">
+                        <div class="card student-card">
+                            <div class="card-header bg-primary text-white">Them Thu Cung</div>
+                            <div class="card-body">
+                                <input type="text" id="petName" class="form-control mb-2" placeholder="Ten thu cung">
+
+                                <div class="mb-2">
+                                    <label class="me-3"><input type="radio" name="petType" value="Cho" checked>
+                                        Cho</label>
+                                    <label><input type="radio" name="petType" value="Meo"> Meo</label>
+                                </div>
+
+                                <input type="text" id="petBreed" class="form-control mb-2"
+                                    placeholder="Giong (eg: Husky, Corgi...)">
+                                <input type="date" id="petDOB" class="form-control mb-2">
+                                <input type="number" id="petWeight" class="form-control mb-2"
+                                    placeholder="Can nang (kg)">
+
+                                <div class="mb-3" id="emojiPicker">
+                                    <span class="emoji-item selected" onclick="selectEmoji(this, '🐶')">🐶</span>
+                                    <span class="emoji-item" onclick="selectEmoji(this, '🐕')">🐕</span>
+                                    <span class="emoji-item" onclick="selectEmoji(this, '🦮')">🦮</span>
+                                    <span class="emoji-item" onclick="selectEmoji(this, '🐱')">🐱</span>
+                                    <span class="emoji-item" onclick="selectEmoji(this, '🐈')">🐈</span>
+                                </div>
+
+                                <button class="btn btn-primary w-100" onclick="savePetClick()">Luu</button>
+                                <div class="text-center mt-2 text-muted" style="font-size:12px;">(Toi da 3 thu cung -
+                                    phien ban demo)</div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="col-md-7">
+                        <div class="row" id="petCardList">
+                            <!-- rendering cards here -->
+                        </div>
+
+                        <!-- tracking weight -->
+                        <div class="card student-card mt-3 bg-light" id="weightTrackSec" style="display:none;">
+                            <div class="card-body">
+                                <h5>Theo doi can nang</h5>
+                                <div class="input-group input-group-sm mb-2">
+                                    <input type="number" step="0.1" id="trackKg" class="form-control"
+                                        placeholder="Can nang (kg)">
+                                    <input type="date" id="trackDate" class="form-control">
+                                    <button class="btn btn-secondary" onclick="addWeightRecord()">Them</button>
+                                </div>
+
+                                <div id="trendTxt" class="fw-bold mb-2">→ On dinh</div>
+
+                                <ul id="weightList" class="ps-3 mb-0" style="font-size:14px;"></ul>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+            </div>
+
+        </div>
+    </div>
+
+    <!-- Footer do an -->
+    <footer class="bg-dark text-white text-center py-2 fixed-bottom" style="font-size: 13px;">
+        Do an mon CNTT | Nhom IOT Coder | 2024-2025
+    </footer>
+
+    <!-- Modal Bootstrap Camera -->
+    <div class="modal fade" id="cameraModal" tabindex="-1">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title">Chup Hinh Thu Cung</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body text-center">
+                    <video id="videoElement" autoplay playsinline></video>
+                    <canvas id="canvasElement" style="display:none;"></canvas>
+                    <div class="mt-2">
+                        <button class="btn btn-danger" onclick="capturePhoto()">Chup Anh</button>
+                        <button class="btn btn-secondary" onclick="switchCamera()">Doi Camera</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Javascript -->
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+
+    <script>
+        // --- VARIABLES & STATE ---
+        let appData = {
+            pets: [],
+            activeId: null,
+            history: [],
+            schedules: [],
+            feedCount: 0,
+            tankCap: 2000,
+            tankCur: 1000,
+            lastRefill: 'Chua bao gio',
+            blynk: { tk: '', v0: 'V0', v1: 'V1' },
+            anthropic: '',
+            demoMod: false
+        };
+
+        let stream = null;
+        let currentFacingMode = 'environment';
+        let base64ImageToAnalyze = "";
+
+        // --- UTILS ---
+        function showToast(msg, type) {
+            let colors = {
+                'success': 'toast-success',
+                'error': 'toast-error',
+                'warning': 'toast-warning'
+            };
+            let div = document.createElement("div");
+            div.className = "toast-msg " + (colors[type] || 'bg-dark text-white');
+            div.innerHTML = msg;
+            let cont = document.getElementById("my-toast-container");
+            cont.appendChild(div);
+            setTimeout(() => {
+                div.style.opacity = '0';
+                div.style.transition = 'opacity 0.5s';
+                setTimeout(() => cont.removeChild(div), 500);
+            }, 3000);
+        }
+
+        function getId() { return Date.now() + Math.floor(Math.random() * 1000); }
+
+        function saveStorage() {
+            localStorage.setItem('petcare_data', JSON.stringify(appData));
+        }
+
+        function loadStorage() {
+            let s = localStorage.getItem('petcare_data');
+            if (s) {
+                appData = JSON.parse(s);
+                // repair old format
+                if (!appData.tankCap) appData.tankCap = 2000;
+                if (appData.tankCur === undefined) appData.tankCur = 1000;
+            }
+        }
+
+        function showLoad(b) {
+            document.getElementById('loading-screen').style.display = b ? 'flex' : 'none';
+        }
+
+        // --- TIME LOOP ---
+        setInterval(() => {
+            let d = new Date();
+            let h = d.getHours();
+
+            // Update greeting
+            let g = "toi";
+            if (h < 12) g = "sang";
+            else if (h < 18) g = "chieu";
+
+            let p = getActivePet();
+            let n = "Ban";
+            if (p) n = p.name;
+
+            document.getElementById("greetingText").innerHTML = `Chao buoi ${g}, ${n} 🐾`;
+
+            // check schedule (every 30s so run interval per sec, check at 00 or 30 sec)
+            if (d.getSeconds() == 0 || d.getSeconds() == 30) {
+                checkAndFireSchedule(d);
+            }
+
+            // Countdown fake logic
+            // Neu co lich tiep theo, show dem nguoc nha!
+            let nh = "20"; let nm = "00";
+            document.getElementById("countdownTimer").innerText = "Tiep theo luc " + nh + ":" + nm;
+
+        }, 1000);
+
+        // --- INIT ---
+        window.onload = function () {
+            loadStorage();
+
+            // checkbox state
+            document.getElementById('demoModeTgl').checked = appData.demoMod;
+            if (appData.demoMod) {
+                fillDemoData();
+            }
+
+            updateAllUI();
+
+            // binding keys
+            if (appData.blynk.tk) document.getElementById('blynkAuth').value = appData.blynk.tk;
+            if (appData.anthropic) document.getElementById('anthropicKey').value = appData.anthropic;
+
+            console.log('App started. Demo mode:', appData.demoMod);
+        };
+
+        // --- DEMO MODE FUNC ---
+        function toggleDemoMode() {
+            let st = document.getElementById('demoModeTgl').checked;
+            appData.demoMod = st;
+            if (st) {
+                if (appData.pets.length == 0) fillDemoData();
+            }
+            saveStorage();
+            updateAllUI();
+            showToast("Chuyen Demo = " + st, "warning");
+        }
+
+        function fillDemoData() {
+            appData.pets = [{
+                id: getId(),
+                name: "Milo", type: "Cho", breed: "Golden Retriever", dob: "2023-01-01",
+                w: 25, emoji: "🐶", wl: []
+            }];
+            appData.activeId = appData.pets[0].id;
+            appData.tankCap = 2000;
+            appData.tankCur = 1300; // 65% tank
+            appData.feedCount = 5;
+
+            appData.schedules = [
+                { id: 111, t: "07:30", amt: 100, days: [1, 2, 3, 4, 5, 6, 0], on: true },
+                { id: 222, t: "18:00", amt: 100, days: [1, 2, 3, 4, 5, 6, 0], on: true }
+            ];
+
+            // fake history for chart (7 days)
+            appData.history = [];
+            let now = new Date();
+            for (let i = 6; i >= 0; i--) {
+                let hd = new Date(); hd.setDate(now.getDate() - i);
+                // morning
+                hd.setHours(7, 30);
+                appData.history.push({ t: hd.getTime(), amt: Math.floor(Math.random() * 20 + 80), mode: 'Auto', st: 'OK' });
+                // evening
+                hd.setHours(18, 0);
+                appData.history.push({ t: hd.getTime(), amt: Math.floor(Math.random() * 20 + 80), mode: 'Auto', st: 'OK' });
+            }
+
+            saveStorage();
+        }
+
+        function getActivePet() {
+            return appData.pets.find(p => p.id == appData.activeId);
+        }
+
+        // --- UPDATE UI FUNCTION ---
+        function updateAllUI() {
+            // tank bar
+            let perc = (appData.tankCur / appData.tankCap) * 100;
+            let tb = document.getElementById('tankProgress');
+            let tbm = document.getElementById('tankManagerProg');
+            tb.style.width = perc + '%';
+            tb.innerText = Math.round(perc) + '%';
+            tbm.style.width = perc + '%';
+            tbm.innerText = appData.tankCur + ' / ' + appData.tankCap + 'g';
+
+            if (perc < 20) {
+                tb.classList.add('bg-danger');
+                document.getElementById('tankAlert').style.display = 'block';
+            } else {
+                tb.classList.remove('bg-danger');
+                document.getElementById('tankAlert').style.display = 'none';
+            }
+
+            if (appData.feedCount >= 10) {
+                document.getElementById('tankManagerAlert').style.display = 'block';
+            } else {
+                document.getElementById('tankManagerAlert').style.display = 'none';
+            }
+
+            // active pet
+            let pet = getActivePet();
+            let pView = document.getElementById('activePetView');
+            if (pet) {
+                pView.innerHTML = `<h3>${pet.emoji} ${pet.name}</h3><p>${pet.breed} | ${pet.w}kg</p>`;
+                document.getElementById('weightTrackSec').style.display = 'block';
+                renderTrackList();
+            } else {
+                pView.innerHTML = `<h3>Chua co data</h3><p>Vui long them o tab Ho So</p>`;
+                document.getElementById('weightTrackSec').style.display = 'none';
+            }
+
+            // Stats
+            let tCount = 0; let tGram = 0;
+            let todayStr = new Date().toDateString();
+            let rUl = document.getElementById('recentActivityList');
+            rUl.innerHTML = "";
+
+            let i = 0;
+            appData.history.slice().reverse().forEach(h => {
+                let d = new Date(h.t);
+                if (d.toDateString() == todayStr) {
+                    tCount++; tGram += h.amt;
+                }
+                if (i < 5) {
+                    let b = h.mode == 'Auto' ? 'success' : (h.mode == 'Manual' ? 'primary' : 'danger');
+                    rUl.innerHTML += `<li><span class="badge bg-${b}">${h.mode}</span> ${d.getHours()}:${d.getMinutes()} - Nuot ${h.amt}g</li>`;
+                }
+                i++;
+            });
+            if (rUl.innerHTML == "") rUl.innerHTML = "<li>Chua co hoat dong nao</li>";
+
+            document.getElementById('todayCount').innerHTML = tCount + `<small style="font-size:14px"> lan</small>`;
+            document.getElementById('todayGrams').innerHTML = tGram + `<small style="font-size:14px"> g</small>`;
+
+            // Schedules
+            let sUl = document.getElementById('schedList');
+            sUl.innerHTML = '';
+            appData.schedules.forEach(s => {
+                let dd = s.days.map(x => x == 0 ? "CN" : "T" + (x + 1)).join(' ');
+                let checked = s.on ? 'checked' : '';
+                sUl.innerHTML += `
+          <li class="list-group-item d-flex justify-content-between align-items-center">
+            <div>
+              <b>${s.t}</b> - ${s.amt}g <br>
+              <small class="text-muted">${dd}</small>
+            </div>
+            <div>
+              <div class="form-check form-switch d-inline-block">
+                <input class="form-check-input" type="checkbox" ${checked} onchange="tglSched(${s.id})">
+              </div>
+              <button class="btn btn-sm btn-outline-danger ms-2" onclick="delSched(${s.id})">x</button>
+            </div>
+          </li>`;
+            });
+
+            // Pet cards
+            let cList = document.getElementById('petCardList');
+            cList.innerHTML = '';
+            appData.pets.forEach(p => {
+                let bdr = (p.id == appData.activeId) ? 'border-primary' : '';
+                cList.innerHTML += `
+          <div class="col-6 mb-3">
+             <div class="card pet-card ${bdr}">
+                <div class="card-body text-center p-2">
+                   <h1 class="mb-0">${p.emoji}</h1>
+                   <h6 class="mt-1">${p.name}</h6>
+                   <small class="text-muted d-block">${p.breed}</small>
+                   <small>${p.w}kg</small>
+                   <div class="mt-2">
+                     <button class="btn btn-sm ${bdr ? 'btn-primary' : 'btn-outline-primary'}" onclick="setActPet(${p.id})">Chon</button>
+                     <button class="btn btn-sm btn-outline-danger" onclick="delPet(${p.id})">x</button>
+                   </div>
+                </div>
+             </div>
+          </div>
+        `;
+            });
+
+            renderChart();
+            renderHistoryTable();
+        }
+
+        function renderChart() {
+            // Student chart script
+            let ch = document.getElementById('cssChart');
+            ch.innerHTML = '';
+
+            // group history by days (last 7 days)
+            let dCount = [0, 0, 0, 0, 0, 0, 0];
+            let now = new Date();
+            now.setHours(23, 59, 59, 999);
+
+            appData.history.forEach(h => {
+                let diff = Math.floor((now.getTime() - h.t) / (1000 * 3600 * 24));
+                if (diff >= 0 && diff < 7) {
+                    dCount[6 - diff] += h.amt;
+                }
+            });
+
+            let max = Math.max(...dCount, 1);
+
+            for (let i = 0; i < 7; i++) {
+                let h = Math.floor((dCount[i] / max) * 150) + 10;
+                let lbl = i == 6 ? "Hnay" : `N-${6 - i}`; // ngau ngung label
+                ch.innerHTML += `
+          <div style="display:inline-block; text-align:center; margin-right:5px; height:180px; position:relative;">
+             <div class="my-bar" style="height: ${h}px;" title="${dCount[i]}g"></div>
+             <div style="font-size:10px; position:absolute; bottom:-20px; width:100%;">${lbl}</div>
+          </div>
+        `;
+            }
+        }
+
+        function renderHistoryTable() {
+            let b = document.getElementById('historyTableBody');
+            b.innerHTML = '';
+            let i = 1;
+            let vG = 0; let vFc = 0;
+
+            // stats logic
+            let weekAgo = Date.now() - 7 * 24 * 3600 * 1000;
+
+            let list = appData.history.slice().sort((a, b) => b.t - a.t);
+            list.forEach(h => {
+                if (h.t > weekAgo) {
+                    vFc++; vG += h.amt;
+                }
+
+                let d = new Date(h.t);
+                let bdgClass = h.mode == 'Auto' ? 'bg-success' : (h.mode == 'Manual' ? 'bg-primary' : 'bg-danger');
+                let stClass = h.st == 'OK' ? 'text-success' : 'text-danger';
+
+                b.innerHTML += `
+          <tr>
+             <td>${i++}</td>
+             <td>${d.toLocaleString()}</td>
+             <td>${h.amt}g</td>
+             <td><span class="badge ${bdgClass}">${h.mode}</span></td>
+             <td class="fw-bold ${stClass}">${h.st}</td>
+          </tr>
+        `;
+            });
+
+            document.getElementById('statFeedsWeek').innerText = vFc;
+            let avg = vFc > 0 ? Math.round(vG / 7) : 0;
+            document.getElementById('statAvgGram').innerText = avg + "g";
+            document.getElementById('statLastRefill').innerText = appData.lastRefill;
+        }
+
+
+        // --- TAB PROFILE LOGIC ---
+        let selEmoji = '🐶';
+        function selectEmoji(el, e) {
+            document.querySelectorAll('.emoji-item').forEach(x => x.classList.remove('selected'));
+            el.classList.add('selected');
+            selEmoji = e;
+        }
+
+        function savePetClick() {
+            let n = document.getElementById('petName').value;
+            if (!n) { alert("Phai nhap ten nha"); return; }
+
+            let pType = document.querySelector('input[name="petType"]:checked').value;
+            let br = document.getElementById('petBreed').value || 'Khong ro';
+            let db = document.getElementById('petDOB').value;
+            let w = document.getElementById('petWeight').value || 1;
+
+            appData.pets.push({
+                id: getId(),
+                name: n, type: pType, breed: br, dob: db, w: w, emoji: selEmoji, wl: []
+            });
+            if (appData.pets.length === 1) appData.activeId = appData.pets[0].id;
+            saveStorage();
+            updateAllUI();
+            showToast("Da luu " + n, "success");
+        }
+
+        function delPet(id) {
+            if (!confirm("Ban chac chan xoa?")) return;
+            appData.pets = appData.pets.filter(x => x.id != id);
+            if (appData.activeId == id) appData.activeId = null;
+            saveStorage(); updateAllUI();
+        }
+
+        function setActPet(id) {
+            appData.activeId = id; saveStorage(); updateAllUI();
+        }
+
+        // --- WEIGHT TRACK ---
+        function addWeightRecord() {
+            let kp = document.getElementById('trackKg').value;
+            let dp = document.getElementById('trackDate').value;
+            if (!kp) return alert("Hien nhap can nang!");
+
+            let p = getActivePet();
+            if (!p.wl) p.wl = [];
+            p.wl.push({ d: dp || new Date().toISOString().split('T')[0], k: parseFloat(kp) });
+            p.w = parseFloat(kp); // update cur
+            saveStorage();
+            updateAllUI();
+        }
+
+        function renderTrackList() {
+            let p = getActivePet();
+            if (!p || !p.wl) return;
+
+            let ul = document.getElementById('weightList');
+            ul.innerHTML = "";
+
+            let arr = p.wl.slice().sort((a, b) => a.d.localeCompare(b.d));
+            arr.slice(-5).reverse().forEach(x => {
+                ul.innerHTML += `<li>${x.d}: <b>${x.k}kg</b></li>`;
+            });
+
+            if (arr.length >= 2) {
+                let v1 = arr[arr.length - 2].k;
+                let v2 = arr[arr.length - 1].k;
+                let tr = document.getElementById('trendTxt');
+                if (v2 > v1) tr.innerHTML = `<span class="text-danger">↑ Tang can</span>`;
+                else if (v2 < v1) tr.innerHTML = `<span class="text-success">↓ Giam can</span>`;
+                else tr.innerHTML = `<span>→ On dinh</span>`;
+            }
+        }
+
+
+        // --- FEEDING LOGIC ---
+        function toggleCustomFood() {
+            if (document.getElementById('feedCustom').checked) {
+                document.getElementById('customFoodInput').style.display = 'block';
+            } else {
+                document.getElementById('customFoodInput').style.display = 'none';
+            }
+        }
+
+        function quickFeed() {
+            // click from home tab -> default 50
+            doFeed(50, 'Manual');
+        }
+
+        function executeFeed() {
+            let val = 50;
+            if (document.getElementById('feed100').checked) val = 100;
+            if (document.getElementById('feed150').checked) val = 150;
+            if (document.getElementById('feedCustom').checked) {
+                val = parseInt(document.getElementById('customFoodInput').value);
+            }
+            doFeed(val, 'Manual');
+        }
+
+        function doFeed(grams, mode) {
+            if (appData.tankCur < grams) {
+                alert("Khong du thuc an! Hay nap them.");
+                return;
+            }
+
+            console.log('feed triggered', grams);
+            document.getElementById('feedStatusText').innerText = "Dang xuat an...";
+            document.getElementById('feedStatusText').className = "mt-2 fw-bold text-primary";
+
+            let f_ok = () => {
+                appData.tankCur -= grams;
+                appData.feedCount++;
+                appData.history.push({ t: Date.now(), amt: grams, mode: mode, st: 'OK' });
+                saveStorage(); updateAllUI();
+                showToast(`Cho an ${grams}g thanh cong!`, 'success');
+                document.getElementById('feedStatusText').innerText = "San sang!";
+                document.getElementById('feedStatusText').className = "mt-2 text-muted";
+            };
+
+            if (appData.demoMod) {
+                setTimeout(f_ok, 600);
+            } else {
+                let t = document.getElementById('blynkAuth').value || appData.blynk.tk;
+                let p = document.getElementById('blynkFeedPin').value || appData.blynk.v0;
+                if (!t) { alert("Chua nhap token blynk"); return; }
+
+                // Fetch no-cors bypass
+                fetch(`https://blynk.cloud/external/api/update?token=${t}&${p}=1`, { mode: 'no-cors' })
+                    .then(r => {
+                        setTimeout(() => {
+                            fetch(`https://blynk.cloud/external/api/update?token=${t}&${p}=0`, { mode: 'no-cors' });
+                            f_ok();
+                        }, 500);
+                    })
+                    .catch(e => {
+                        appData.history.push({ t: Date.now(), amt: grams, mode: mode, st: 'Failed' });
+                        saveStorage(); updateAllUI();
+                        showToast("Loi ket noi blynk", "error");
+                    });
+            }
+        }
+
+        function addSchedule() {
+            let t = document.getElementById('schedTime').value;
+            if (!t) { alert("Nhap gio!"); return; }
+            let a = parseInt(document.getElementById('schedAmount').value);
+
+            let cbs = document.querySelectorAll('.chk-day');
+            let ds = [];
+            cbs.forEach(x => { if (x.checked) ds.push(parseInt(x.value)); });
+            if (ds.length == 0) { alert("Chon it nhat 1 ngay"); return; }
+
+            appData.schedules.push({ id: getId(), t: t, amt: a, days: ds, on: true });
+            saveStorage(); updateAllUI();
+        }
+
+        function delSched(id) { appData.schedules = appData.schedules.filter(x => x.id != id); saveStorage(); updateAllUI(); }
+        function tglSched(id) {
+            let s = appData.schedules.find(x => x.id == id);
+            if (s) s.on = !s.on;
+            saveStorage(); updateAllUI();
+        }
+
+        function checkAndFireSchedule(d) {
+            let ds = d.getDay();
+            let hs = d.getHours().toString().padStart(2, '0') + ":" + d.getMinutes().toString().padStart(2, '0');
+
+            appData.schedules.forEach(s => {
+                if (s.on && s.days.includes(ds)) {
+                    if (s.t === hs && (d.getSeconds() < 2)) { // chi fire 1 lan tai giay thu 0
+                        console.log('schedule check', new Date());
+                        doFeed(s.amt, 'Auto');
+                    }
+                }
+            });
+        }
+
+        function updateCapacity(v) { appData.tankCap = parseInt(v); saveStorage(); updateAllUI(); }
+        function refillTank() {
+            let v = parseInt(document.getElementById('refillAmount').value || 1000);
+            appData.tankCur += v;
+            if (appData.tankCur > appData.tankCap) appData.tankCur = appData.tankCap;
+            appData.feedCount = 0; // reset
+            appData.lastRefill = new Date().toLocaleDateString();
+            saveStorage(); updateAllUI();
+            showToast("Da nap thuc an!", "success");
+        }
+
+        function clearHistory() {
+            if (confirm('Xoa het nhe?')) {
+                appData.history = []; saveStorage(); updateAllUI();
+            }
+        }
+
+        function exportCsv() {
+            alert("Todo: viet func xuat thu vien fileSaver JS vao file csv...");
+        }
+
+        function testBlynk() {
+            appData.blynk.tk = document.getElementById('blynkAuth').value;
+            appData.blynk.v0 = document.getElementById('blynkFeedPin').value;
+            saveStorage();
+            document.getElementById('blynkConnStatus').innerText = "Dang thu...";
+            if (appData.demoMod) {
+                setTimeout(() => { document.getElementById('blynkConnStatus').innerText = "Online (demo)"; }, 500);
+            } else {
+                fetch(`https://blynk.cloud/external/api/get?token=${appData.blynk.tk}&${appData.blynk.v0}`)
+                    .then(r => r.text())
+                    .then(txt => { document.getElementById('blynkConnStatus').innerText = "Online - value: " + txt; console.log('blynk response:', txt); })
+                    .catch(e => document.getElementById('blynkConnStatus').innerText = "Offline");
+            }
+        }
+
+        // --- AI CAMERA LOGIC ---
+        let myModal = null;
+        function startCamera() {
+            try { myModal = new bootstrap.Modal(document.getElementById('cameraModal')); } catch (e) { }
+            let v = document.getElementById('videoElement');
+            v.style.display = 'block';
+            navigator.mediaDevices.getUserMedia({ video: { facingMode: currentFacingMode } })
+                .then(function (s) {
+                    stream = s;
+                    v.srcObject = stream;
+                })
+                .catch(function (err) {
+                    console.log(err);
+                    alert("Loi camera!");
+                });
+        }
+
+        function switchCamera() {
+            if (stream) { stream.getTracks().forEach(track => track.stop()); }
+            currentFacingMode = (currentFacingMode == 'environment') ? 'user' : 'environment';
+            startCamera();
+        }
+
+        function capturePhoto() {
+            let v = document.getElementById('videoElement');
+            let c = document.getElementById('canvasElement');
+            c.width = v.videoWidth;
+            c.height = v.videoHeight;
+            c.getContext('2d').drawImage(v, 0, 0, c.width, c.height);
+
+            base64ImageToAnalyze = c.toDataURL('image/jpeg', 0.8);
+
+            // Stop cam
+            if (stream) stream.getTracks().forEach(track => track.stop());
+            v.style.display = 'none';
+            if (myModal) myModal.hide(); // use bootstrap js to hide
+            else document.getElementById('cameraModal').style.display = 'none';
+
+            showPreview(base64ImageToAnalyze);
+        }
+
+        document.getElementById('cameraModal').addEventListener('hidden.bs.modal', function () {
+            if (stream) stream.getTracks().forEach(track => track.stop());
+        });
+
+        function handleFile(e) {
+            var file = e.target.files[0];
+            if (!file) return;
+            var reader = new FileReader();
+            reader.onload = function (event) {
+                base64ImageToAnalyze = event.target.result;
+                showPreview(base64ImageToAnalyze);
+            };
+            reader.readAsDataURL(file);
+        }
+
+        // method URL (with fallback)
+        async function handleUrl() {
+            let u = document.getElementById('urlInput').value;
+            if (!u) return;
+
+            showPreview(u); // fallback first
+
+            try {
+                let r = await fetch(u);
+                let blb = await r.blob();
+                var reader = new FileReader();
+                reader.onload = function () { base64ImageToAnalyze = reader.result; };
+                reader.readAsDataURL(blb);
+            } catch (e) {
+                console.log('CORS error maybe, using direct link');
+                base64ImageToAnalyze = null; // will use url as is? Claude API needs media_type and data.
+            }
+        }
+
+        function showPreview(src) {
+            document.getElementById('previewCard').style.display = 'block';
+            document.getElementById('imagePreview').src = src;
+            document.getElementById('resultCard').style.display = 'none';
+            let rBtn = document.getElementById('analyzeBtn');
+            rBtn.style.display = 'block';
+        }
+
+        let globalAIResult = null;
+
+        async function analyzeImage() {
+            let k = document.getElementById('anthropicKey').value;
+            appData.anthropic = k; saveStorage();
+
+            if (!k && !appData.demoMod) { alert("Chua nhap api key Anthropic nha"); return; }
+
+            document.getElementById('analyzeBtn').style.display = 'none';
+            document.getElementById('aiLoadingText').style.display = 'block';
+
+            if (appData.demoMod) {
+                setTimeout(() => {
+                    document.getElementById('aiLoadingText').style.display = 'none';
+                    renderAIResult({
+                        breed_name: "Golden Retriever (Demo)",
+                        origin: "Scotland",
+                        personality: ["Vui ve", "Trung thanh", "Thong minh"],
+                        weight_range: "25 - 34 kg",
+                        height_range: "51 - 61 cm",
+                        lifespan: "10 - 12 nam",
+                        health_issues: ["Loan san xuong hong", "Ung thu"],
+                        daily_food_grams: 350,
+                        exercise_level: "Cao",
+                        grooming_score: 4,
+                        fun_fact: "Chung rat thich mang nhung vat mem mem trong mieng!",
+                        is_dog: true
+                    });
+                }, 1500);
+                return;
+            }
+
+            // Prepare Anthropic prompt
+            let base64Data = base64ImageToAnalyze.split(',')[1];
+            let mime = base64ImageToAnalyze.split(',')[0].split(':')[1].split(';')[0];
+
+            let systemPrompt = "Mày là chuyên gia nhận diện thú cưng. Hãy trả về ĐÚNG JSON MÀ KHÔNG CÓ TEXT NÀO KHÁC VỚI FORMAT SAU: {breed_name, origin, personality(array), weight_range, height_range, lifespan, health_issues(array), daily_food_grams, exercise_level, grooming_score(1-5), fun_fact, is_dog(boolean)}. Tất cả tiếng Việt.";
+
+            try {
+                let resp = await fetch("https://api.anthropic.com/v1/messages", {
+                    method: "POST",
+                    headers: {
+                        "Content-Type": "application/json",
+                        "x-api-key": k,
+                        "anthropic-version": "2023-06-01",
+                        "anthropic-dangerous-direct-browser-access": "true"
+                    },
+                    body: JSON.stringify({
+                        model: "claude-sonnet-4-20250514",
+                        max_tokens: 1000,
+                        system: systemPrompt,
+                        messages: [
+                            {
+                                role: "user",
+                                content: [
+                                    { type: "image", source: { type: "base64", media_type: mime, data: base64Data } },
+                                    { type: "text", text: "Con gi day?" }
+                                ]
+                            }
+                        ]
+                    })
+                });
+
+                let jsonRes = await resp.json();
+                console.log('claude raw:', jsonRes);
+                let txt = jsonRes.content[0].text;
+
+                // try to parse JSON
+                let startIndex = txt.indexOf('{');
+                let endIndex = txt.lastIndexOf('}') + 1;
+                let pJson = JSON.parse(txt.substring(startIndex, endIndex));
+
+                document.getElementById('aiLoadingText').style.display = 'none';
+                renderAIResult(pJson);
+
+            } catch (err) {
+                console.log(err);
+                document.getElementById('aiLoadingText').style.display = 'none';
+                document.getElementById('analyzeBtn').style.display = 'block';
+                alert('Loi api. check F12 console');
+            }
+        }
+
+        function renderAIResult(obj) {
+            globalAIResult = obj; // store temperary
+            document.getElementById('resultCard').style.display = 'block';
+            document.getElementById('resBreed').innerText = obj.breed_name;
+
+            let traitHtml = "";
+            obj.personality.forEach(t => { traitHtml += `<span class="badge bg-secondary me-1">${t}</span>`; });
+            document.getElementById('resTraits').innerHTML = traitHtml;
+
+            document.getElementById('resOrigin').innerText = obj.origin;
+            document.getElementById('resWeight').innerText = obj.weight_range;
+            document.getElementById('resHeight').innerText = obj.height_range;
+            document.getElementById('resLifespan').innerText = obj.lifespan;
+            document.getElementById('resFood').innerText = obj.daily_food_grams + " g / ngay";
+
+            let hlth = "";
+            obj.health_issues.forEach(h => { hlth += `<li>${h}</li>`; });
+            document.getElementById('resHealth').innerHTML = hlth;
+
+            let paw = "🐾".repeat(obj.grooming_score);
+            document.getElementById('resGrooming').innerText = paw;
+            document.getElementById('resFunFact').innerText = obj.fun_fact;
+        }
+
+        function saveBreedToProfile() {
+            if (!globalAIResult) return;
+            document.getElementById('petBreed').value = globalAIResult.breed_name;
+            // auto select type
+            document.querySelector(`input[name="petType"][value="${globalAIResult.is_dog ? 'Cho' : 'Meo'}"]`).checked = true;
+            document.getElementById('petWeight').value = parseInt(globalAIResult.weight_range.split('-')[0]) || "";
+
+            // select tab using bootstrap JS
+            let tf = new bootstrap.Tab(document.querySelector('#profile-tab'));
+            tf.show();
+            showToast("Chuyen data qua form roi", "success");
+        }
+
+    </script>
+</body>
+
+</html>
